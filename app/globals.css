@@ -1,22 +1,15 @@
 @import "tailwindcss";
 
-/* Identity: warm clinic paper, deep pine-teal ink, saffron as the "you're close" signal. */
+/* Identity: transit signage. Paper, ink, one signal colour (international orange), hairline rules. */
 @theme inline {
-  --color-paper: #f5f3ee;
-  --color-line: #e4e0d7;
-  --color-ink: #0d1b1a;
-  --color-ink-2: #3c4b49;
-  --color-mute: #6b7876;
-  --color-brand: #0e6b5c;
-  --color-brand-dark: #0a4f44;
-  --color-brand-soft: #e2efeb;
-  --color-sun: #e99a2c;
-  --color-sun-soft: #fdf0da;
-  --color-go: #0e6b5c;
-  --color-go-soft: #e2efeb;
-  --color-night: #0a1816;
-  --color-night-2: #13251f;
-  --color-cream: #f3eee3;
+  --color-paper: #f2f1ec;
+  --color-ink: #111111;
+  --color-ink-2: #3b3b38;
+  --color-mute: #6f6e69;
+  --color-line: #d6d4cc;
+  --color-signal: #ff4f00;
+  --color-board: #121212;
+  --color-tile: #222221;
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
 }
@@ -26,35 +19,34 @@ body {
   color: var(--color-ink);
 }
 
-.num { font-variant-numeric: tabular-nums; letter-spacing: -0.04em; }
-.fade-in { animation: fade 0.3s ease-out; }
+.num { font-variant-numeric: tabular-nums; letter-spacing: -0.03em; }
+.fade-in { animation: fade 0.25s ease-out; }
 @keyframes fade { from { opacity: 0; } }
 
-/* Numbers roll up into place when they change (keyed remount). */
-.roll { display: inline-block; animation: roll 0.6s cubic-bezier(0.2, 0.8, 0.2, 1); }
-@keyframes roll { from { opacity: 0; transform: translateY(0.35em); filter: blur(6px); } }
+/* Split-flap: each changed character flips down into place (keyed remount). */
+.flap { display: inline-block; transform-origin: 50% 50%; animation: flap 0.55s cubic-bezier(0.3, 1.4, 0.5, 1) both; }
+@keyframes flap {
+  0% { transform: perspective(500px) rotateX(-95deg); opacity: 0.2; }
+  60% { transform: perspective(500px) rotateX(12deg); opacity: 1; }
+  100% { transform: perspective(500px) rotateX(0); }
+}
+/* Hairline across the middle of a flap tile. */
+.tile { position: relative; }
+.tile::after { content: ""; position: absolute; left: 0; right: 0; top: 50%; height: max(1px, 0.02em); background: rgb(0 0 0 / 0.55); }
 
-.rise { animation: rise 0.45s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
-@keyframes rise { from { opacity: 0; transform: translateY(10px); } }
+.rise { animation: rise 0.4s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+@keyframes rise { from { opacity: 0; transform: translateY(6px); } }
 
-/* One-shot ring when a new token is called. */
-.called { animation: called 1.6s ease-out; }
-@keyframes called {
-  0% { box-shadow: 0 0 0 0 rgb(233 154 44 / 0.75); }
-  100% { box-shadow: 0 0 0 28px rgb(233 154 44 / 0); }
+/* Signage blink when a new token is called. */
+.blink { animation: blink 1.5s steps(1) both; }
+@keyframes blink {
+  0%, 33%, 66% { background-color: var(--color-signal); color: var(--color-ink); }
+  16%, 50%, 83%, 100% { background-color: transparent; }
 }
 
-.live-dot { position: relative; display: inline-block; width: 8px; height: 8px; border-radius: 9999px; background: currentColor; }
-.live-dot::after { content: ""; position: absolute; inset: 0; border-radius: inherit; background: currentColor; animation: ping 2s ease-out infinite; }
-@keyframes ping { 75%, 100% { transform: scale(2.6); opacity: 0; } }
-
-.ticket-edge { /* perforation between ticket halves */
-  background-image: radial-gradient(circle, var(--color-line) 1.5px, transparent 1.6px);
-  background-size: 10px 3px;
-  background-repeat: repeat-x;
-  background-position: center;
-}
+.live-sq { display: inline-block; width: 8px; height: 8px; background: var(--color-signal); animation: live 1.6s steps(1) infinite; }
+@keyframes live { 50% { opacity: 0.25; } }
 
 @media (prefers-reduced-motion: reduce) {
-  .fade-in, .roll, .rise, .called, .live-dot::after { animation: none; }
+  .fade-in, .flap, .rise, .blink, .live-sq { animation: none; }
 }
