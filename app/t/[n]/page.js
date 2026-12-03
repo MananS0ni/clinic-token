@@ -2,6 +2,7 @@
 import { Suspense, useEffect, useRef } from "react";
 import { useParams } from "next/navigation";
 import { useQueue, waLink } from "@/lib/client";
+import { Live, Mark, Num } from "@/components/ui";
 
 // Where this token stands, from the public queue.
 function statusOf(q, n) {
@@ -17,6 +18,23 @@ export default function Page() {
   return <Suspense><TokenStatus /></Suspense>;
 }
 
+// The line from the doctor's cabin to this patient, shortened in the middle when long.
+function Track({ q, n }) {
+  const line = [q.current, ...q.waiting.slice(0, q.waiting.indexOf(n) + 1)].filter(Boolean);
+  const shown = line.length > 7 ? [...line.slice(0, 3), null, ...line.slice(-3)] : line;
+  return (
+    <ol className="flex items-center gap-1.5" aria-label="Queue from the doctor's cabin to you">
+      {shown.map((t, i) => t === null
+        ? <li key="gap" className="px-0.5 text-mute">···</li>
+        : (
+          <li key={t} className={`rise num grid h-10 min-w-10 flex-1 place-items-center rounded-xl px-1 text-sm font-semibold ${t === q.current ? "bg-brand text-white" : t === n ? "bg-sun text-ink" : "bg-white text-ink-2 ring-1 ring-line"}`} style={{ animationDelay: `${i * 40}ms` }}>
+            {t}
+          </li>
+        ))}
+    </ol>
+  );
+}
+
 function TokenStatus() {
   const n = Number(useParams().n);
   const [q, error] = useQueue(5000);
@@ -30,61 +48,86 @@ function TokenStatus() {
     document.title = st.kind === "turn" ? "Your turn now · Clinic Token" : `Token #${n} · Clinic Token`;
   }, [st?.kind, n]);
 
-  if (!q) return <main className="grid flex-1 place-items-center text-slate-500">Loading your token…</main>;
+  if (!q) return <main className="grid flex-1 place-items-center text-mute">Loading your token…</main>;
 
   const link = typeof location !== "undefined" ? location.href : "";
   const share = `My token at ${q.clinic.name} is #${n}. Track the queue live: ${link}`;
   const turn = st.kind === "turn";
+  const waitingKind = st.kind === "wait" || st.kind === "near";
+  const line = {
+    turn: <>It&apos;s your turn. Please go to {q.clinic.doctor}&apos;s cabin.</>,
+    near: <>Almost there. Please stay near the cabin.</>,
+    wait: <>You&apos;re in the queue. We&apos;ll keep this page updated.</>,
+    skipped: <span className="text-red-700">You missed your turn. Please tell the reception desk.</span>,
+    done: <>Your visit is complete. Get well soon.</>,
+    missing: <>We could not find this token for today.</>,
+  }[st.kind];
 
   return (
-    <main className="mx-auto w-full max-w-md flex-1 px-5 py-6">
-      <header className="flex items-center justify-between text-sm">
-        <span className="font-medium">{q.clinic.name}</span>
-        <span className="flex items-center gap-1.5 text-slate-500">
-          <span className={`h-2 w-2 rounded-full ${error ? "bg-amber-500" : "bg-go"}`} />
-          {error || "Live, updates by itself"}
-        </span>
+    <main className="mx-auto w-full max-w-md flex-1 px-5 pb-10 pt-6">
+      <header className="flex items-center justify-between">
+        <span className="flex items-center gap-2 text-sm font-semibold"><Mark className="h-7 w-7" />{q.clinic.name}</span>
+        <Live error={error} label="Live" className="text-mute" />
       </header>
 
-      <section className={`fade-in mt-5 rounded-3xl p-6 text-center ${turn ? "bg-go text-white" : "bg-brand-soft"}`} key={st.kind}>
-        <p className={`text-lg ${turn ? "text-white/90" : "text-slate-600"}`}>Your token</p>
-        <p className={`num text-[7rem] font-bold leading-none ${turn ? "" : "text-brand"}`}>#{n}</p>
-        {turn && <p className="mt-3 text-2xl font-semibold">It&apos;s your turn. Please go to {q.clinic.doctor}&apos;s cabin.</p>}
-        {st.kind === "skipped" && <p className="mt-3 text-xl font-medium text-red-700">You missed your turn. Please tell the reception desk.</p>}
-        {st.kind === "done" && <p className="mt-3 text-xl font-medium">Your visit is complete. Get well soon.</p>}
-        {st.kind === "missing" && <p className="mt-3 text-xl font-medium">We could not find this token for today.</p>}
+      {/* Ticket */}
+      <section key={st.kind} className={`fade-in mt-6 overflow-hidden rounded-[28px] transition-colors ${turn ? "called bg-brand text-white" : "bg-white ring-1 ring-line"}`}>
+        <div className="px-6 pb-6 pt-5 text-center">
+          <p className={`text-sm ${turn ? "text-white/80" : "text-mute"}`}>Your token</p>
+          <p className={`mt-1 text-[7.5rem] font-bold leading-[0.85] tracking-[-0.06em] ${turn ? "" : "text-brand"}`}><span className="num">#{n}</span></p>
+          <p className={`mx-auto mt-4 max-w-xs text-xl font-semibold leading-snug tracking-tight text-balance ${turn ? "" : "text-ink"}`}>{line}</p>
+        </div>
+        {waitingKind && (
+          <>
+            <div className="relative mx-6 h-3 ticket-edge">
+              <span className="absolute -left-9 top-1/2 h-6 w-6 -translate-y-1/2 rounded-full bg-paper ring-1 ring-line" />
+              <span className="absolute -right-9 top-1/2 h-6 w-6 -translate-y-1/2 rounded-full bg-paper ring-1 ring-line" />
+            </div>
+            <dl className="grid grid-cols-3 divide-x divide-line px-2 py-4 text-center">
+              {[["Now serving", q.current ? `#${q.current}` : "–"], ["Ahead of you", st.ahead], ["Est. wait", `~${st.eta}m`]].map(([k, v]) => (
+                <div key={k}>
+                  <dt className="text-xs text-mute">{k}</dt>
+                  <dd className="mt-1 whitespace-nowrap text-[1.7rem] font-bold leading-none"><Num v={v} /></dd>
+                </div>
+              ))}
+            </dl>
+          </>
+        )}
       </section>
 
       {st.kind === "near" && (
-        <div role="alert" className="fade-in mt-4 rounded-2xl border-2 border-amber-400 bg-amber-50 p-4 text-lg font-semibold text-amber-900">
-          Almost your turn: only {st.ahead} {st.ahead === 1 ? "patient" : "patients"} ahead. Please stay near the doctor&apos;s cabin.
+        <div role="alert" className="fade-in mt-4 flex gap-3 rounded-2xl bg-sun-soft p-4 ring-1 ring-sun/40">
+          <span className="mt-1.5 text-sun"><span className="live-dot" /></span>
+          <p className="text-lg font-semibold leading-snug text-ink">
+            Only {st.ahead} {st.ahead === 1 ? "patient" : "patients"} ahead. Please stay near the doctor&apos;s cabin.
+          </p>
         </div>
       )}
-      {q.paused && <div className="mt-4 rounded-2xl bg-slate-100 p-4 text-lg">The doctor is on a short break. The queue will continue soon.</div>}
+      {q.paused && <div className="fade-in mt-4 rounded-2xl bg-white p-4 text-lg ring-1 ring-line">The doctor is on a short break. The queue will continue soon.</div>}
 
-      {!turn && (
-        <dl className="mt-4 grid grid-cols-3 gap-2 text-center">
-          {[["Now serving", q.current ? `#${q.current}` : "–"], ["Ahead", st.ahead ?? "–"], ["Wait", st.eta != null ? `~${st.eta}m` : "–"]].map(([k, v]) => (
-            <div key={k} className="rounded-2xl border border-slate-200 px-2 py-3">
-              <dt className="text-sm text-slate-500">{k}</dt>
-              <dd className="num mt-1 whitespace-nowrap text-3xl font-semibold">{v}</dd>
-            </div>
-          ))}
-        </dl>
+      {waitingKind && (
+        <section className="mt-6">
+          <div className="mb-2 flex items-baseline justify-between text-sm">
+            <h2 className="font-semibold">Your place in line</h2>
+            <span className="text-mute">avg {q.avg} min per patient</span>
+          </div>
+          <Track q={q} n={n} />
+          <div className="mt-2 flex justify-between text-xs text-mute"><span>With doctor</span><span>You</span></div>
+        </section>
       )}
 
       <section className="mt-8">
         <h2 className="font-semibold">WhatsApp update</h2>
-        <p className="text-sm text-slate-500">When you are 2 away, the clinic can send you this message:</p>
-        <div className="mt-3 rounded-2xl bg-[#e7f7df] p-4 text-[15px] leading-relaxed text-slate-800">
+        <p className="text-sm text-mute">When you are 2 away, the clinic can send you this message:</p>
+        <div className="relative mt-3 max-w-[85%] rounded-2xl rounded-tl-md bg-[#e7f7df] p-4 text-[15px] leading-relaxed text-ink shadow-[0_1px_0_rgb(0_0_0/0.06)]">
           Hello, your token <b>#{n}</b> at {q.clinic.name} is 2 away. Please come to the clinic now.
-          <span className="mt-1 block text-right text-xs text-slate-500">{q.clinic.name}</span>
+          <span className="mt-1 block text-right text-xs text-mute">{q.clinic.name}</span>
         </div>
         <a href={waLink(share)} target="_blank" rel="noopener noreferrer"
-          className="mt-4 flex w-full items-center justify-center gap-2 rounded-xl bg-[#1f8f4e] py-4 text-lg font-medium text-white transition-colors hover:bg-[#187540]">
+          className="mt-5 flex w-full items-center justify-center gap-2 rounded-2xl bg-[#1f8f4e] py-4 text-lg font-medium text-white transition-[background-color,transform] hover:bg-[#187540] active:scale-[0.98]">
           Share my token on WhatsApp
         </a>
-        <p className="mt-2 text-center text-sm text-slate-500">Send this live link to family so they know when you&apos;re in.</p>
+        <p className="mt-2 text-center text-sm text-mute">Send this live link to family so they know when you&apos;re in.</p>
       </section>
     </main>
   );

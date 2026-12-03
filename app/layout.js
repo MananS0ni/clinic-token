@@ -9,7 +9,7 @@ export const metadata = {
   description: "Patients scan a QR, get a token and watch the queue on their phone. Reception calls the next patient with one tap.",
 };
 
-export const viewport = { themeColor: "#1d4ed8" };
+export const viewport = { themeColor: "#0e6b5c" };
 
 export default function RootLayout({ children }) {
   return (
